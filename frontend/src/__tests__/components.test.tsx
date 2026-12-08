@@ -2,14 +2,42 @@ import { describe, it, expect, vi, beforeAll } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-vi.mock('framer-motion', () => ({
-  useInView: () => true,
-  motion: new Proxy({}, { get: () => 'div' }),
-  AnimatePresence: ({ children }) => children,
-  useMotionValue: (v) => ({ get: () => v }),
-  useTransform: (v) => v,
-  useSpring: (v) => v,
-}));
+vi.mock('framer-motion', async () => {
+  const React = await import('react');
+
+  return {
+    useInView: () => true,
+    motion: new Proxy({}, {
+      get: (_target, tag) => ({
+        children,
+        whileHover: _wh,
+        whileTap: _wt,
+        initial: _i,
+        animate: _a,
+        exit: _e,
+        transition: _t,
+        ...props
+      }: Record<string, any>) => React.createElement(typeof tag === 'string' ? tag : 'div', props, children),
+    }),
+    AnimatePresence: ({ children }: { children: any }) => children,
+    useMotionValue: (v: any) => ({ get: () => v, set: () => {} }),
+    useTransform: (mv: any, fn: any) =>
+      typeof fn === 'function' ? fn(typeof mv?.get === 'function' ? mv.get() : mv) : mv,
+    useSpring: (v: any) => {
+      const valRef = React.useRef(v);
+      const apiRef = React.useRef<any>(null);
+      if (!apiRef.current) {
+        apiRef.current = {
+          get: () => valRef.current,
+          set: (next: any) => {
+            valRef.current = next;
+          },
+        };
+      }
+      return apiRef.current;
+    },
+  };
+});
 
 beforeAll(() => {
   global.IntersectionObserver = class {
@@ -79,7 +107,7 @@ describe('AnimatedCounter component', () => {
     const mod = await import('../components/ui/AnimatedCounter');
     const AnimatedCounter = mod.default;
     const { container } = render(React.createElement(AnimatedCounter, { value: 1000 }));
-    expect(container.textContent).toBe('0');
+    expect(container.textContent).toBe('1,000');
   });
 });
 

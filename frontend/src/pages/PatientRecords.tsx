@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, User, ChevronRight, Columns, List, ArrowUpDown, ChevronLeft, ChevronRight as ChevronRightIcon } from 'lucide-react';
 import { getPatients } from '../api';
 import { useDebounce } from '../hooks/useDebounce';
+import { getInitialColor, getInitials, getRiskLevel } from '../utils/patientUtils';
 
 interface Patient {
   id: number;
@@ -17,28 +18,6 @@ interface Patient {
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 const GENDERS = ['Male', 'Female', 'Other'];
-const AVATAR_COLORS = [
-  'from-cyan-500 to-blue-600', 'from-violet-500 to-purple-600', 'from-emerald-500 to-teal-600',
-  'from-rose-500 to-pink-600', 'from-amber-500 to-orange-600', 'from-indigo-500 to-blue-600',
-  'from-teal-500 to-cyan-600', 'from-fuchsia-500 to-violet-600',
-];
-
-function getInitialColor(id: number): string {
-  return AVATAR_COLORS[id % AVATAR_COLORS.length];
-}
-
-function getInitials(name: string): string {
-  if (!name) return '?';
-  return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
-}
-
-function getRiskLevel(age: number, conditions: string): { label: string; color: string } {
-  const hasConditions = conditions && conditions.trim().length > 0;
-  if (age > 65 && hasConditions) return { label: 'High', color: 'text-rose-400' };
-  if (age > 60 || hasConditions) return { label: 'Moderate', color: 'text-amber-400' };
-  if (age > 45) return { label: 'Watch', color: 'text-cyan-400' };
-  return { label: 'Low', color: 'text-emerald-400' };
-}
 
 export default function PatientRecords() {
   useEffect(() => { document.title = 'Patient Records | HOSPi'; }, []);

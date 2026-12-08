@@ -47,21 +47,12 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 }
 
 function AppContent() {
-  const [isReady, setIsReady] = useState(false);
   const navigate = useNavigate();
 
-  useEffect(() => {
-    const timer = setTimeout(() => setIsReady(true), 800);
-    return () => clearTimeout(timer);
-  }, []);
-
-  // Capture token from URL (e.g., /dashboard?token=... from Google OAuth redirect)
+  // Capture auth error query params cleanly (session token itself lives in httpOnly cookie)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const token = params.get('token');
-    if (token) {
-      localStorage.setItem('__auth_token', token);
-      window.__auth_token = token;
+    if (params.has('token')) {
       window.history.replaceState({}, '', window.location.pathname);
     }
   }, []);
@@ -75,8 +66,6 @@ function AppContent() {
     window.addEventListener('auth:logout', handleLogout);
     return () => window.removeEventListener('auth:logout', handleLogout);
   }, [navigate]);
-
-  if (!isReady) return <PageLoader />;
 
   return (
     <>

@@ -20,6 +20,7 @@ from backend.auth import (
 from backend.config import settings
 from backend.database import get_db
 from backend.models import User
+from backend.repositories.user_repository import UserRepository
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Auth"], prefix="/api/v1/auth")
@@ -27,7 +28,7 @@ router = APIRouter(tags=["Auth"], prefix="/api/v1/auth")
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo"
-FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:8510")
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://127.0.0.1:8510")
 
 
 class LoginRequest(BaseModel):
@@ -41,16 +42,65 @@ class RegisterRequest(BaseModel):
     full_name: str = ""
 
 
+class SetPasswordRequest(BaseModel):
+    password: str
+
+
 def _make_user_response(user: User, response: Response) -> dict:
     token = create_access_token({"sub": user.email, "role": user.role})
     set_token_cookie(response, token)
-    return {"access_token": token, "token_type": "bearer",
-            "user": {"email": user.email, "name": user.full_name, "role": user.role, "avatar": user.avatar_url}}
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": {"email": user.email, "name": user.full_name, "role": user.role, "avatar": user.avatar_url},
+    }
+
+
+async def _exchange_google_code(code: str) -> str | None:
+    try:
+        async with httpx.AsyncClient() as client:
+            token_resp = await client.post(
+                GOOGLE_TOKEN_URL,
+                data={
+                    "code": code,
+                    "client_id": settings.google_client_id,
+                    "client_secret": settings.google_client_secret,
+                    "redirect_uri": settings.google_redirect_uri,
+                    "grant_type": "authorization_code",
+                },
+            )
+            token_data = token_resp.json()
+            logger.info("Google token exchange status=%s", token_resp.status_code)
+            if token_resp.status_code != 200:
+                logger.error("Token exchange failed: %s", token_data)
+                return None
+            return token_data.get("access_token")
+    except Exception:
+        logger.error("Token exchange HTTP error", exc_info=True)
+        return None
+
+
+async def _fetch_google_userinfo(access_token: str) -> dict | None:
+    try:
+        async with httpx.AsyncClient() as client:
+            userinfo_resp = await client.get(
+                GOOGLE_USERINFO_URL,
+                headers={"Authorization": f"Bearer {access_token}"},
+            )
+            userinfo = userinfo_resp.json()
+            logger.info("Google userinfo status=%s", userinfo_resp.status_code)
+            if userinfo_resp.status_code != 200:
+                logger.error("Userinfo fetch failed: %s", userinfo)
+                return None
+            return userinfo
+    except Exception:
+        logger.error("Userinfo fetch HTTP error", exc_info=True)
+        return None
 
 
 @router.post("/login")
 async def login(request: LoginRequest, response: Response, db=Depends(get_db)):
-    user = db.query(User).filter(User.email == request.email).first()
+    user = UserRepository(db).get_by_email(request.email)
     if not user or not user.hashed_password or not verify_password(request.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Invalid email or password")
     return _make_user_response(user, response)
@@ -58,27 +108,23 @@ async def login(request: LoginRequest, response: Response, db=Depends(get_db)):
 
 @router.post("/register")
 async def register(request: RegisterRequest, response: Response, db=Depends(get_db)):
-    existing = db.query(User).filter(User.email == request.email).first()
-    if existing:
+    repo = UserRepository(db)
+    if repo.get_by_email(request.email):
         raise HTTPException(status_code=400, detail="Email already registered")
-    user = User(email=request.email, hashed_password=get_password_hash(request.password),
-                full_name=request.full_name)
-    db.add(user)
-    db.commit()
-    db.refresh(user)
+    user = repo.create_user(request.email, get_password_hash(request.password), request.full_name)
     return _make_user_response(user, response)
 
 
-class SetPasswordRequest(BaseModel):
-    password: str
-
-
 @router.post("/set-password")
-async def set_password(request: SetPasswordRequest, response: Response, user=Depends(get_current_user), db=Depends(get_db)):
+async def set_password(
+    request: SetPasswordRequest,
+    response: Response,
+    user=Depends(get_current_user),
+    db=Depends(get_db),
+):
     if not user:
         raise HTTPException(status_code=401, detail="Not authenticated")
-    user.hashed_password = get_password_hash(request.password)
-    db.commit()
+    UserRepository(db).set_password_hash(user, get_password_hash(request.password))
     return {"status": "ok", "message": "Password set successfully"}
 
 
@@ -92,8 +138,13 @@ async def logout(response: Response):
 async def get_me(request: Request, user=Depends(get_current_user)):
     if user is None:
         return {"authenticated": False}
-    return {"authenticated": True, "email": user.email, "name": user.full_name,
-            "role": user.role, "avatar": user.avatar_url}
+    return {
+        "authenticated": True,
+        "email": user.email,
+        "name": user.full_name,
+        "role": user.role,
+        "avatar": user.avatar_url,
+    }
 
 
 @router.get("/google/login")
@@ -128,68 +179,25 @@ async def google_callback(request: Request, db=Depends(get_db)):
         logger.warning("Google OAuth state mismatch: got=%s expected=%s", state, stored_state)
         return RedirectResponse(url=f"{FRONTEND_URL}/login?error=state_mismatch")
 
-    # Exchange authorization code for tokens
-    try:
-        async with httpx.AsyncClient() as client:
-            token_resp = await client.post(GOOGLE_TOKEN_URL, data={
-                "code": code,
-                "client_id": settings.google_client_id,
-                "client_secret": settings.google_client_secret,
-                "redirect_uri": settings.google_redirect_uri,
-                "grant_type": "authorization_code",
-            })
-            token_data = token_resp.json()
-            logger.info("Google token exchange status=%s", token_resp.status_code)
-            if token_resp.status_code != 200:
-                logger.error("Token exchange failed: %s", token_data)
-                return RedirectResponse(url=f"{FRONTEND_URL}/login?error=token_exchange")
-    except Exception:
-        logger.error("Token exchange HTTP error: %s", exc_info=True)
+    access_token = await _exchange_google_code(code)
+    if not access_token:
         return RedirectResponse(url=f"{FRONTEND_URL}/login?error=token_exchange")
 
-    # Fetch userinfo with the access token
-    access_token = token_data.get("access_token")
-    if not access_token:
-        logger.error("No access_token in response")
-        return RedirectResponse(url=f"{FRONTEND_URL}/login?error=no_token")
-
-    try:
-        async with httpx.AsyncClient() as client:
-            userinfo_resp = await client.get(GOOGLE_USERINFO_URL, headers={
-                "Authorization": f"Bearer {access_token}"
-            })
-            userinfo = userinfo_resp.json()
-            logger.info("Google userinfo status=%s", userinfo_resp.status_code)
-            if userinfo_resp.status_code != 200:
-                logger.error("Userinfo fetch failed: %s", userinfo)
-                return RedirectResponse(url=f"{FRONTEND_URL}/login?error=userinfo_failed")
-    except Exception:
-        logger.error("Userinfo fetch HTTP error", exc_info=True)
+    userinfo = await _fetch_google_userinfo(access_token)
+    if not userinfo:
         return RedirectResponse(url=f"{FRONTEND_URL}/login?error=userinfo_failed")
 
     email = userinfo.get("email")
     if not email:
         return RedirectResponse(url=f"{FRONTEND_URL}/login?error=no_email")
 
-    google_id = userinfo.get("sub")
-    name = userinfo.get("name", email.split("@")[0])
-    avatar = userinfo.get("picture", "")
-
-    user = db.query(User).filter(
-        (User.email == email) | (User.google_id == google_id)
-    ).first()
-    if user:
-        if not user.google_id:
-            user.google_id = google_id
-            user.avatar_url = avatar
-    else:
-        user = User(email=email, google_id=google_id, full_name=name,
-                    avatar_url=avatar, hashed_password=None)
-        db.add(user)
-    db.commit()
-    db.refresh(user)
-
+    user = UserRepository(db).upsert_google_user(
+        email=email,
+        google_id=userinfo.get("sub"),
+        full_name=userinfo.get("name", email.split("@")[0]),
+        avatar_url=userinfo.get("picture", ""),
+    )
     jwt_token = create_access_token({"sub": user.email, "role": user.role})
-    resp = RedirectResponse(url=f"{FRONTEND_URL}/login?token={jwt_token}")
+    resp = RedirectResponse(url=f"{FRONTEND_URL}/dashboard")
     set_token_cookie(resp, jwt_token)
     return resp

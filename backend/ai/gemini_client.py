@@ -81,7 +81,7 @@ class GeminiClient:
 
         for attempt in range(max_retries):
             try:
-                resp = self._model.generate_content(prompt)
+                resp = self._model.generate_content(prompt, request_options={"timeout": 15})
                 text = resp.text.strip()
                 if text.startswith("{"):
                     return json.loads(text)

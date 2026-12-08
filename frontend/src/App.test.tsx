@@ -6,7 +6,7 @@ describe("App smoke test", () => {
   });
 
   it("has required API functions", async () => {
-    const api = await import("./api.js");
+    const api = await import("./api");
     expect(typeof api.getStats).toBe("function");
     expect(typeof api.getStates).toBe("function");
     expect(typeof api.getDistricts).toBe("function");

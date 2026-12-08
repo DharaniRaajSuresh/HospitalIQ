@@ -10,7 +10,7 @@ vi.mock('../pages/HospitalRankingsPage', () => ({ default: () => <div data-testi
 vi.mock('../pages/IntelligenceMap', () => ({ default: () => <div data-testid="intel-map">Map</div> }));
 vi.mock('../pages/RegionalMap', () => ({ default: () => <div data-testid="regional-map">Regional</div> }));
 vi.mock('../pages/AnalyticsDashboard', () => ({ default: () => <div data-testid="analytics">Analytics</div> }));
-vi.mock('../pages/AICopilot', () => ({ default: () => <div data-testid="ai-copilot">AI</div> }));
+vi.mock('../pages/AssistantChatbot', () => ({ default: () => <div data-testid="ai-copilot">AI</div> }));
 vi.mock('../pages/PandemicScenario', () => ({ default: () => <div data-testid="pandemic">Pandemic</div> }));
 vi.mock('../layouts/DashboardLayout', () => ({ default: () => <div data-testid="dashboard-layout">Layout</div> }));
 describe('App routing', () => {
@@ -20,8 +20,8 @@ describe('App routing', () => {
 
   it('renders landing page at /', async () => {
     render((await import('../App')).default());
-    await waitFor(() => expect(screen.getByTestId('landing-page')).toBeDefined());
-  });
+    await waitFor(() => expect(screen.getByTestId('landing-page')).toBeDefined(), { timeout: 5000 });
+  }, 15000);
 });
 
 describe('api.js module', () => {

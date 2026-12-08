@@ -28,10 +28,28 @@ from backend.core.base_predictor import BasePredictor
 
 logger = logging.getLogger(__name__)
 
-MODEL_DIR = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
-    "ml_pipeline", "data", "models",
-)
+
+def _season_flag(month: int) -> int:
+    """Map calendar month (1-12) to seasonal bucket matching training features."""
+    if month in (12, 1, 2):
+        return 1  # winter
+    if month in (3, 4, 5):
+        return 2  # spring
+    if month in (6, 7):
+        return 3  # summer
+    return 4  # monsoon
+
+
+def _lag_and_rolling_features(hist: list[float], fallback: float = 0.0) -> tuple[float, float, float, float, float]:
+    """Compute (lag_1, lag_3, lag_6, rolling_mean_3, rolling_mean_6) from history."""
+    if not hist:
+        return fallback, fallback, fallback, fallback, fallback
+    lag_1 = hist[-1]
+    lag_3 = hist[-3] if len(hist) >= 3 else fallback
+    lag_6 = hist[-6] if len(hist) >= 6 else fallback
+    roll_3 = sum(hist[-3:]) / 3 if len(hist) >= 3 else fallback
+    roll_6 = sum(hist[-6:]) / 6 if len(hist) >= 6 else fallback
+    return lag_1, lag_3, lag_6, roll_3, roll_6
 
 
 class BedPredictor(BasePredictor):
@@ -46,7 +64,7 @@ class BedPredictor(BasePredictor):
     ]
 
     def __init__(self):
-        super().__init__(model_name="bed_model", model_dir=MODEL_DIR)
+        super().__init__(model_name="bed_model")
         self._scaler = None
         self._states = [
             "Tamil Nadu", "Maharashtra", "Delhi", "Karnataka",
@@ -78,8 +96,9 @@ class BedPredictor(BasePredictor):
             self._scaler = joblib.load(scaler_path)
             logger.info("✅ Loaded bed scaler")
 
-        # Load historical data for lag features
-        csv_path = "ml_pipeline/data/processed/bed_data_processed.csv"
+        # Load historical data for lag features (module-relative path works from any CWD)
+        from pathlib import Path
+        csv_path = str(Path(__file__).resolve().parents[2] / "ml_pipeline" / "data" / "processed" / "bed_data_processed.csv")
         if os.path.exists(csv_path):
             try:
                 df = pd.read_csv(csv_path)
@@ -136,35 +155,20 @@ class BedPredictor(BasePredictor):
         state = raw_input["state"]
         ward = raw_input["ward_type"]
 
-        # Season flag
-        if month in [12, 1, 2]:
-            season = 1  # winter
-        elif month in [3, 4, 5]:
-            season = 2  # spring
-        elif month in [6, 7]:
-            season = 3  # summer
-        else:
-            season = 4  # monsoon
-
         # Get last known values for lag features
         key = (state, ward)
         if key not in self._last_known:
             raise ValueError(f"No historical data for {state}/{ward}")
         last = self._last_known[key]
         current_beds = last["available_beds"]
-
-        hist = last.get("history", [])
-        lag_1 = hist[-1] if len(hist) >= 1 else current_beds
-        lag_3 = hist[-3] if len(hist) >= 3 else current_beds
-        lag_6 = hist[-6] if len(hist) >= 6 else current_beds
-        roll_3 = sum(hist[-3:]) / 3 if len(hist) >= 3 else current_beds
-        roll_6 = sum(hist[-6:]) / 6 if len(hist) >= 6 else current_beds
+        hist = list(last.get("history", []))
+        lag_1, lag_3, lag_6, roll_3, roll_6 = _lag_and_rolling_features(hist, fallback=current_beds)
         return {
             **raw_input,
             "month_sin": math.sin(2 * math.pi * month / 12),
             "month_cos": math.cos(2 * math.pi * month / 12),
             "year_normalized": (year - self._year_min) / self._year_range,
-            "season_flag": season,
+            "season_flag": _season_flag(month),
             "state_encoded": self._state_encoding.get(state, 0),
             "ward_type_encoded": self._ward_encoding.get(ward, 0),
             "lag_1_month": lag_1,
@@ -219,21 +223,8 @@ class BedPredictor(BasePredictor):
                 curr_m = 1
                 curr_y += 1
 
-            if curr_m in [12, 1, 2]:
-                season = 1
-            elif curr_m in [3, 4, 5]:
-                season = 2
-            elif curr_m in [6, 7]:
-                season = 3
-            else:
-                season = 4
-
-            h = history
-            lag_1 = h[-1]
-            lag_3 = h[-3] if len(h) >= 3 else h[-1]
-            lag_6 = h[-6] if len(h) >= 6 else h[-1]
-            roll_3 = sum(h[-3:]) / 3 if len(h) >= 3 else h[-1]
-            roll_6 = sum(h[-6:]) / 6 if len(h) >= 6 else h[-1]
+            season = _season_flag(curr_m)
+            lag_1, lag_3, lag_6, roll_3, roll_6 = _lag_and_rolling_features(history, fallback=history[-1])
 
             features = [[
                 math.sin(2 * math.pi * curr_m / 12),

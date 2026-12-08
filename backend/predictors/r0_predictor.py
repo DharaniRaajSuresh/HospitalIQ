@@ -17,11 +17,6 @@ from backend.core.base_predictor import BasePredictor
 
 logger = logging.getLogger(__name__)
 
-MODEL_DIR = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
-    "ml_pipeline", "data", "models",
-)
-
 FEATURE_NAMES = [
     "population_density", "vaccination_rate", "mutation_factor",
     "years_since_2020", "year_norm", "disease_enc", "state_enc",
@@ -30,7 +25,7 @@ FEATURE_NAMES = [
 
 class R0Predictor(BasePredictor):
     def __init__(self):
-        super().__init__(model_name="r0_model", model_dir=MODEL_DIR)
+        super().__init__(model_name="r0_model")
         self._metadata = None
 
     def load_model(self):

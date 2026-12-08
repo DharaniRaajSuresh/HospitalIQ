@@ -162,7 +162,7 @@ app = FastAPI(title="HospitalIQ API v2.0", description="AI-powered hospital inte
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-app.add_middleware(SessionMiddleware, secret_key=settings.secret_key)
+app.add_middleware(SessionMiddleware, secret_key=settings.secret_key or os.getenv("JWT_SECRET_KEY", "dev-secret"))
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 setup_tracing(app, service_name=settings.service_name)

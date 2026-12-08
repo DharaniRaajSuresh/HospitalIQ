@@ -8,17 +8,12 @@ from backend.core.base_predictor import BasePredictor
 
 logger = logging.getLogger(__name__)
 
-MODEL_DIR = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
-    "ml_pipeline", "data", "models",
-)
-
 FEATURE_NAMES = ["avg_r0", "avg_cfr", "total_cases", "total_deaths", "total_bed_demand", "total_icu_demand"]
 
 
 class LockdownPredictor(BasePredictor):
     def __init__(self):
-        super().__init__(model_name="lockdown_model", model_dir=MODEL_DIR)
+        super().__init__(model_name="lockdown_model")
         self._scaler = None
 
     def load_model(self):

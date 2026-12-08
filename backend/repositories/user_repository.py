@@ -29,6 +29,37 @@ class UserRepository(BaseRepository):
         """Get user by email address."""
         return self._db.query(User).filter(User.email == email).first()
 
+    def get_by_email_or_google_id(self, email: str, google_id: str | None) -> User | None:
+        """Lookup existing user matching either email or Google account ID."""
+        return self._db.query(User).filter((User.email == email) | (User.google_id == google_id)).first()
+
+    def create_user(self, email: str, hashed_password: str, full_name: str = "") -> User:
+        """Create and persist a password-based user account."""
+        user = User(email=email, hashed_password=hashed_password, full_name=full_name)
+        self._db.add(user)
+        self._db.commit()
+        self._db.refresh(user)
+        return user
+
+    def upsert_google_user(self, email: str, google_id: str, full_name: str, avatar_url: str) -> User:
+        """Find or create a user authenticated via Google OAuth."""
+        user = self.get_by_email_or_google_id(email, google_id)
+        if user:
+            if not user.google_id:
+                user.google_id = google_id
+                user.avatar_url = avatar_url
+        else:
+            user = User(email=email, google_id=google_id, full_name=full_name, avatar_url=avatar_url, hashed_password=None)
+            self._db.add(user)
+        self._db.commit()
+        self._db.refresh(user)
+        return user
+
+    def set_password_hash(self, user: User, hashed_password: str) -> None:
+        """Update and commit a user's password hash."""
+        user.hashed_password = hashed_password
+        self._db.commit()
+
     def get_by_state(self, state: str) -> list[User]:
         raise NotImplementedError("Users do not have a state field")
 

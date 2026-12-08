@@ -1,5 +1,5 @@
 """train_bed_model.py — Trains GradientBoostingRegressor for bed availability forecasting.
-Loads processed bed data, trains with 5-fold TimeSeriesSplit, saves model + metadata."""
+Loads processed bed data, uses chronological train/test split, saves model + metadata."""
 
 import logging
 import os
@@ -10,15 +10,17 @@ logging.disable(logging.CRITICAL)
 warnings.filterwarnings("ignore")
 os.environ["SKIP_DB_INIT"] = "1"
 
+import joblib
+import numpy as np
 import pandas as pd
 from sklearn.ensemble import GradientBoostingRegressor
-from sklearn.model_selection import TimeSeriesSplit
+from sklearn.metrics import mean_absolute_error, mean_squared_error
 
 try:
     from ml_utils import MODEL_DIR, save_model_versioned, setup_mlflow
 except ImportError:
     sys.path.insert(0, os.path.dirname(__file__))
-    from ml_utils import save_model_versioned
+    from ml_utils import MODEL_DIR, save_model_versioned
 
 CSV_PATH = os.path.join(os.path.dirname(__file__), "data", "processed", "bed_data_processed.csv")
 FEATURES = ["month_sin", "month_cos", "year_normalized", "season_flag",
@@ -29,16 +31,15 @@ TARGET = "available_beds"
 
 print("=== Training BedPredictor (GradientBoosting) ===")
 df = pd.read_csv(CSV_PATH)
-df = df.sort_values(["state_encoded", "ward_type_encoded", "recorded_year", "recorded_month"])
+df = df.sort_values(["recorded_year", "recorded_month", "state_encoded", "ward_type_encoded"]).reset_index(drop=True)
 df = df.dropna(subset=FEATURES + [TARGET])
 X = df[FEATURES].values
 y = df[TARGET].values
 print(f"Loaded {len(df):,} rows, {len(FEATURES)} features")
 
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import mean_absolute_error, mean_squared_error
-
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+split_idx = int(len(df) * 0.8)
+X_train, X_test = X[:split_idx], X[split_idx:]
+y_train, y_test = y[:split_idx], y[split_idx:]
 model = GradientBoostingRegressor(n_estimators=200, max_depth=4, learning_rate=0.05,
                                    subsample=0.8, random_state=42)
 model.fit(X_train, y_train)

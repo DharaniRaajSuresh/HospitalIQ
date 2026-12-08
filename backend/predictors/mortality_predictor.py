@@ -23,11 +23,6 @@ from backend.predictors.risk_utils import assign_risk_level
 
 logger = logging.getLogger(__name__)
 
-MODEL_DIR = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
-    "ml_pipeline", "data", "models",
-)
-
 
 class MortalityPredictor(BasePredictor):
     """
@@ -47,7 +42,7 @@ class MortalityPredictor(BasePredictor):
     ]
 
     def __init__(self):
-        super().__init__(model_name="mortality_xgb_model", model_dir=MODEL_DIR)
+        super().__init__(model_name="mortality_xgb_model")
 
         self._state_encoding = {}
         self._district_encoding = {}
@@ -63,8 +58,9 @@ class MortalityPredictor(BasePredictor):
         """Extend parent load_model to also load encodings."""
         super().load_model()
 
-        # Load encoding mappings from processed data
-        csv_path = "ml_pipeline/data/processed/mortality_data_processed.csv"
+        # Load encoding mappings from processed data (module-relative path works from any CWD)
+        from pathlib import Path
+        csv_path = str(Path(__file__).resolve().parents[2] / "ml_pipeline" / "data" / "processed" / "mortality_data_processed.csv")
         if os.path.exists(csv_path):
             try:
                 df = pd.read_csv(csv_path)

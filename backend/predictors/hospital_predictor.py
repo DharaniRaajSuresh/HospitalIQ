@@ -21,11 +21,6 @@ from backend.core.base_predictor import BasePredictor
 
 logger = logging.getLogger(__name__)
 
-MODEL_DIR = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
-    "ml_pipeline", "data", "models",
-)
-
 
 class HospitalPredictor(BasePredictor):
     """
@@ -41,7 +36,7 @@ class HospitalPredictor(BasePredictor):
     ]
 
     def __init__(self):
-        super().__init__(model_name="hospital_rf_model", model_dir=MODEL_DIR)
+        super().__init__(model_name="hospital_rf_model")
         self._outcomes_df = None
         self._disease_encoding = {d: i for i, d in enumerate(sorted(self.DISEASES))}
         self._type_encoding = {"Govt": 0, "Private": 1, "Trust": 2, "NGO": 3}
@@ -52,7 +47,8 @@ class HospitalPredictor(BasePredictor):
         """Extend parent to load hospital outcomes data and encodings."""
         super().load_model()
 
-        csv_path = "ml_pipeline/data/processed/hospital_outcomes_processed.csv"
+        from pathlib import Path
+        csv_path = str(Path(__file__).resolve().parents[2] / "ml_pipeline" / "data" / "processed" / "hospital_outcomes_processed.csv")
         if os.path.exists(csv_path):
             try:
                 self._outcomes_df = pd.read_csv(csv_path)

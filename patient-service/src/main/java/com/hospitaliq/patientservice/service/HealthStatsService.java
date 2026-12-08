@@ -2,14 +2,13 @@ package com.hospitaliq.patientservice.service;
 
 import com.hospitaliq.patientservice.dto.HealthStatsResponse;
 import com.hospitaliq.patientservice.repository.PatientRepository;
+import com.hospitaliq.patientservice.util.PatientStatsAggregator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -79,19 +78,10 @@ public class HealthStatsService {
 
     private HealthStatsResponse computeStats() {
         long total = patientRepo.count();
-
-        Double avgAgeRaw = patientRepo.getAverageAge();
-        double avgAge = avgAgeRaw != null ? Math.round(avgAgeRaw * 10.0) / 10.0 : 0.0;
-
+        double avgAge = PatientStatsAggregator.roundAverageAge(patientRepo.getAverageAge());
         long atRisk = patientRepo.countAtRisk();
-
-        List<Object[]> bloodGroupRows = patientRepo.getBloodGroupDistribution();
-        Map<String, Long> bloodGroupDistribution = new LinkedHashMap<>();
-        for (Object[] row : bloodGroupRows) {
-            String group = row[0] != null ? row[0].toString() : "Unknown";
-            long count = ((Number) row[1]).longValue();
-            bloodGroupDistribution.put(group, count);
-        }
+        Map<String, Long> bloodGroupDistribution =
+                PatientStatsAggregator.toBloodGroupDistribution(patientRepo.getBloodGroupDistribution());
 
         return new HealthStatsResponse(total, atRisk, avgAge, bloodGroupDistribution);
     }

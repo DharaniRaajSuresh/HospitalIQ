@@ -1,12 +1,12 @@
 {
-  "version": "bed_model_20260828_102400",
-  "timestamp": "20260828_102400",
+  "version": "bed_model_20261207_230110",
+  "timestamp": "20261207_230110",
   "model_name": "bed_model",
   "metrics": {
-    "r2": 0.7987,
-    "train_r2": 0.7957,
-    "mae": 126.4848,
-    "rmse": 280.0826
+    "r2": 0.793,
+    "train_r2": 0.8048,
+    "mae": 139.2477,
+    "rmse": 315.7976
   },
   "params": {
     "n_estimators": 200,

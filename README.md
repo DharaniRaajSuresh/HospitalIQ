@@ -1,87 +1,110 @@
-# 🏥 HospitalIQ — Enterprise Healthcare Intelligence Platform
+# HospitalIQ — Healthcare Capacity Analytics & Risk Prediction Platform
 
-**Developed by Dharani Raaj Suresh** · 📞 9042503337 · ✉️ dharanisuresh307@gmail.com
-
-HospitalIQ is an AI-powered hospital capacity and patient risk management system built on a **Dual-Backend Microservice Architecture**. It predicts bed shortages, forecasts pandemic spread scenarios, and analyzes patient health data in real-time.
+> **Dual-Backend Healthcare Analytics Microservices** combining **FastAPI (Python)** for ML inference, geospatial analytics, and Gemini AI copilot workflows with **Spring Boot 3.4 (Java 17)** for patient record & vaccination history CRUD, fronted by a **React 19 / TypeScript / Vite 8** dashboard behind **Nginx**.
 
 ---
 
-## 🏗️ Architecture Overview
+## Architecture Overview
 
-The system uses a highly scalable dual-backend approach to cleanly separate transactional data from computationally heavy Machine Learning workloads.
-
-```mermaid
-graph TD
-    UI[React Frontend] --> |REST JSON| SB(Spring Boot Java)
-    UI --> |REST JSON| FA(FastAPI Python)
-    
-    subgraph Transactional Layer
-    SB --> |CRUD| H2[(Relational DB)]
-    end
-    
-    subgraph Intelligence Layer
-    FA --> |Loads .joblib| ML[XGBoost / ML Models]
-    end
-    
-    style SB fill:#32CD32,stroke:#006400,stroke-width:2px,color:#fff
-    style FA fill:#1E90FF,stroke:#00008B,stroke-width:2px,color:#fff
-    style UI fill:#61DAFB,stroke:#000000,stroke-width:2px,color:#000
+```
+React 19 + TypeScript UI (Nginx :3000)
+   ├── /api/*         ──► FastAPI Inference & Analytics (:8000)
+   │                        ├── 9 Runtime Predictors (8 ML models + 1 deterministic risk formula)
+   │                        ├── Gemini AI Health Assistant + SQL Context Fetcher
+   │                        └── JWT Auth (HS256 + bcrypt + httpOnly cookies + Google OAuth)
+   │
+   └── /patient-api/* ──► Spring Boot Patient Service (:8081)
+                            ├── Patient Demographics, Vaccine, Travel & Family History
+                            └── Shared HS256 JWT Verification
+          │
+          ▼
+   PostgreSQL 16 / SQLite (15 domain & summary tables)
 ```
 
-### 1. Spring Boot 3 (Data Service)
-*   **Role:** Handles all high-throughput transactional operations (CRUD).
-*   **Design:** Strict Controller-Service-Repository pattern with DTO mapping.
-*   **Security:** Stateless JWT authentication with Spring Security `anyRequest().authenticated()` enforcing defense-in-depth authorization.
-*   **Database:** In-memory H2 (for development) or SQLite via Spring Data JPA.
+---
 
-### 2. FastAPI (Machine Learning Service)
-*   **Role:** Serves ML predictions and complex data aggregation.
-*   **Why Python?:** Native integration with Pandas, Scikit-Learn, and XGBoost.
-*   **Performance:** Uses Python's `asyncio` for non-blocking I/O. ML models are pre-loaded into memory during the application `lifespan` context, avoiding expensive disk reads on every request.
+## Tech Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React 19, TypeScript, Vite 8, Tailwind CSS v4, Recharts, React-Leaflet, Vitest, React Testing Library |
+| **ML & Analytics API** | Python 3.11+, FastAPI, SQLAlchemy 2.0, Pydantic v2, XGBoost, scikit-learn, pandas, Google Generative AI, OpenTelemetry, slowapi, structlog |
+| **Patient Microservice** | Java 17, Spring Boot 3.4.4, Spring Data JPA, Spring Security, Bean Validation, JJWT 0.12.6, H2 (tests) |
+| **Database** | PostgreSQL 16 (Docker Compose / Render) & SQLite (local development) |
+| **Infrastructure & CI/CD** | Docker Compose (4 services: `api`, `patient-service`, `frontend`, `db`), Render blueprint (`render.yaml`), GitHub Actions (`.github/workflows/ci.yml`) |
 
 ---
 
-## 🚀 Key Features
-*   **📈 Bed Availability Forecasting:** Predicts future ICU and general bed shortages using an XGBoost time-series model (with lag features and rolling means).
-*   **🦠 Pandemic Scenario Engine:** Simulates outbreak trajectories based on R₀ models and dynamic mutation factors.
-*   **🛡️ Patient Risk Stratification:** Analyzes medical histories (vaccines, pre-existing conditions, travel) to generate automated risk scores.
-*   **💬 AI Assistant:** Integrated chatbot for querying live hospital capacities.
+## Runtime Predictors (9 Modules)
+
+Loaded at FastAPI startup in `backend/main.py`:
+
+| Predictor | Algorithm | Purpose |
+| :--- | :--- | :--- |
+| `BedPredictor` | GradientBoostingRegressor | State & ward bed availability / occupancy prediction (`ml_pipeline/train_bed_model.py`, chronological split) |
+| `MortalityPredictor` | XGBoost | District/age/cause death-rate prediction |
+| `HospitalPredictor` | RandomForestRegressor | Hospital capacity & resource scoring |
+| `ForecastPredictor` | XGBoost | Time-series case & mortality forecasting (`ml_pipeline/train_forecast.py`) |
+| `ScenarioPredictor` | XGBoost | Pandemic scenario surge & projection (`ml_pipeline/train_scenario.py`, chronological split) |
+| `PatientRiskPredictor` | Ensemble (RF + GB + XGB) | Patient-level clinical & comorbidity risk scoring |
+| `LockdownPredictor` | Classifier | ML-driven lockdown necessity assessment |
+| `R0Predictor` | XGBoost | Effective reproduction number (`R0`) estimation from vaccination rate, mutation factor & density |
+| `RiskPredictor` | Deterministic Formula | Non-leaking deterministic regional risk computation |
 
 ---
 
-## 💻 Tech Stack
-*   **Frontend:** React 18, Vite, TypeScript, Tailwind CSS, Recharts (for complex data visualization).
-*   **Java Backend:** Java 17, Spring Boot 3.2, Spring Security, Spring Data JPA, H2 Database.
-*   **Python Backend:** Python 3.11, FastAPI, Uvicorn, Pandas, XGBoost, Scikit-Learn.
-*   **Testing:** JUnit 5 / MockMvc (Java), Pytest (Python).
+## Key API Endpoints
+
+### FastAPI (`http://localhost:8000`, gateway prefix `/api/v1`)
+| Method | Endpoint | Description | Auth |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/health` / `live` / `ready` | Service & DB health probes | Public |
+| `POST` | `/api/v1/auth/login` / `register` | HS256 JWT + `httpOnly` cookie authentication | Public |
+| `GET` | `/api/v1/auth/google/login` | Google OAuth 2.0 redirect flow | Public |
+| `GET` | `/api/v1/stats` | National hospital & outbreak summary stats | JWT |
+| `POST` | `/api/v1/predict/beds` | Multi-horizon ward bed capacity forecast | JWT |
+| `POST` | `/api/v1/predict/mortality` | Mortality & demographic risk prediction | JWT |
+| `GET` | `/api/v1/pandemic/scenario` | Multi-model epidemic & lockdown simulation | JWT |
+| `GET` | `/api/v1/patients/{patient_id}/risk` | Patient-level risk assessment | JWT |
+| `GET` | `/api/v1/hospitals/rankings` & `distribution` | Ranked hospitals and regional distribution | JWT |
+| `GET` | `/api/v1/map/geojson` & `/locations/*` | State/district choropleth and locality analytics | JWT |
+| `POST` | `/api/v1/ai/chat` & `GET /suggestions` | Context-aware Gemini AI assistant | JWT |
+| `GET` | `/api/v1/health/audit` | Model backtest & MAE/MAPE audit check | JWT |
+
+### Spring Boot Patient Service (`http://localhost:8081`, Nginx prefix `/patient-api/v1`)
+| Method | Endpoint | Description | Auth |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/patients` | Paginated patient registry | JWT |
+| `GET` | `/api/v1/patients/{patientId}` | Detailed profile (vaccines, travel, family history) | JWT |
+| `GET` | `/api/v1/patients/stats` | Patient cohort aggregates | JWT |
+| `GET` | `/api/v1/patients/viruses/list` | Tracked pathogen registry | JWT |
+| `GET` | `/api/v1/health-stats` | Aggregated clinical summary metrics | Public |
 
 ---
 
-## 🛠️ Local Development Setup
+## Local Development
 
-### Prerequisites
-*   Java 17+
-*   Python 3.11+
-*   Node.js 18+
+### Option 1: Docker Compose (Full Stack)
+```bash
+docker compose up --build
+```
+Services started: PostgreSQL (`5432`), FastAPI (`8000`), Spring Boot (`8081`), Nginx/React (`3000`).
 
-### 1. Start the Spring Boot Backend (Port 8081)
+### Option 2: Run Services Individually
+
+**1. FastAPI Backend**
+```bash
+pip install -e ".[dev]"
+uvicorn backend.main:app --reload --port 8000
+```
+
+**2. Spring Boot Patient Service**
 ```bash
 cd patient-service
 ./mvnw spring-boot:run
 ```
-*(The H2 database will automatically initialize and seed dummy patient data).*
 
-### 2. Start the FastAPI Machine Learning Backend (Port 8000)
-```bash
-cd backend
-python -m venv venv
-source venv/bin/activate  # Or `venv\Scripts\activate` on Windows
-pip install -r requirements.txt
-python main.py
-```
-*(ML `.joblib` models will be loaded into RAM during startup).*
-
-### 3. Start the React Frontend (Port 8510)
+**3. React + TypeScript Frontend**
 ```bash
 cd frontend
 npm install
@@ -90,26 +113,20 @@ npm run dev
 
 ---
 
-## 📡 API Endpoints Summary
+## Verification & Testing
 
-### Spring Boot (`http://localhost:8081`)
-| Method | Endpoint | Description | Auth |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/patients` | Paginated list of patients | 🔒 JWT |
-| `GET` | `/api/v1/patients/{id}` | Detailed medical history | 🔒 JWT |
-| `GET` | `/api/v1/health-stats` | Aggregated population stats | Public |
+```bash
+# Python lint & tests
+ruff check backend/ ml_pipeline/
+python -m pytest backend/tests/ -v
 
-### FastAPI (`http://localhost:8000`)
-| Method | Endpoint | Description | Auth |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/predict/beds` | 10-year XGBoost bed forecast | 🔒 JWT |
-| `POST` | `/api/predict/mortality` | Death rate predictions | 🔒 JWT |
-| `GET` | `/api/pandemic/scenario` | Outbreak simulation models | 🔒 JWT |
+# Frontend typecheck, unit tests & production bundle
+cd frontend
+npm run typecheck
+npm test
+npm run build
 
----
-
-## 🔮 Future Improvements (Roadmap)
-*   **Dockerization:** Provide `Dockerfile` and `docker-compose.yml` for unified 1-click deployment.
-*   **Spring Cloud Contract:** Implement consumer-driven contract testing between the Spring Boot and FastAPI services.
-*   **Caching Layer:** Introduce Redis to replace the `AtomicReference` caching strategy in Spring Boot.
-*   **Database Migration:** Replace `spring.jpa.hibernate.ddl-auto=update` with Flyway or Liquibase scripts.
+# Spring Boot unit & integration tests (H2 profile)
+cd patient-service
+./mvnw test
+```

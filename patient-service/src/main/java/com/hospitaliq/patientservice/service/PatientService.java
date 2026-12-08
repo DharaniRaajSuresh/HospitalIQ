@@ -9,13 +9,13 @@ import com.hospitaliq.patientservice.entity.*;
 import com.hospitaliq.patientservice.exception.PatientNotFoundException;
 import com.hospitaliq.patientservice.mapper.PatientMapper;
 import com.hospitaliq.patientservice.repository.*;
+import com.hospitaliq.patientservice.util.PatientStatsAggregator;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -126,14 +126,10 @@ public class PatientService {
      */
     public PatientStatsResponse getPatientStats() {
         long total = patientRepo.count();
-        
-        Double avgAgeRaw = patientRepo.getAverageAge();
-        double avgAge = avgAgeRaw != null ? Math.round(avgAgeRaw * 10.0) / 10.0 : 0.0;
-        
+        double avgAge = PatientStatsAggregator.roundAverageAge(patientRepo.getAverageAge());
         long atRiskCount = patientRepo.countAtRisk();
-
-        List<Object[]> bloodGroupRows = patientRepo.getBloodGroupDistribution();
-        Map<String, Long> bloodGroupDistribution = parseBloodGroupDistribution(bloodGroupRows);
+        Map<String, Long> bloodGroupDistribution =
+                PatientStatsAggregator.toBloodGroupDistribution(patientRepo.getBloodGroupDistribution());
 
         return new PatientStatsResponse(total, avgAge, atRiskCount, bloodGroupDistribution);
     }
@@ -144,15 +140,5 @@ public class PatientService {
 
     private boolean hasSearchFilters(String search, String state) {
         return (search != null && !search.isBlank()) || (state != null && !state.isBlank());
-    }
-
-    private Map<String, Long> parseBloodGroupDistribution(List<Object[]> bloodGroupRows) {
-        Map<String, Long> distribution = new LinkedHashMap<>();
-        for (Object[] row : bloodGroupRows) {
-            String group = row[0] != null ? row[0].toString() : "Unknown";
-            long count = ((Number) row[1]).longValue();
-            distribution.put(group, count);
-        }
-        return distribution;
     }
 }

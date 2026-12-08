@@ -87,57 +87,53 @@ def _match_names(names: list, text: str, min_word_len: int = 3) -> str | None:
     return None
 
 
+def _resolve_entity(
+    msg_lower: str,
+    words: list[str],
+    names: list[str],
+    aliases: dict,
+    allow_fuzzy: bool = True,
+) -> str | None:
+    """Resolve an entity via canonical name match, alias lookup, or word fuzzy match."""
+    match = _match_names(names, msg_lower) or _match_aliases(aliases, msg_lower)
+    if match or not allow_fuzzy:
+        return match
+    for word in words:
+        if len(word) >= 3:
+            matched = _fuzzy_match_word(word, names, cutoff=0.7)
+            if matched:
+                return matched
+    return None
+
+
 def _extract_entities(message: str) -> dict[str, Any]:
     msg_lower = message.lower()
     words = msg_lower.replace(",", "").replace(".", "").replace("?", "").replace("!", "").split()
 
-    disease = None
-    state = None
-    virus = None
-    patient_id = None
-
-    # Patient ID extraction
     m = re.search(r'(?:patient\s*(?:id|#|number|no|num)?\s*)(\d+)', msg_lower)
-    if m:
-        patient_id = int(m.group(1))
+    patient_id = int(m.group(1)) if m else None
 
-    # Virus extraction
-    virus = _match_names(KNOWN_VIRUSES, msg_lower)
-    if not virus:
-        virus = _match_aliases(KNOWN_VIRUS_ALIASES, msg_lower)
+    return {
+        "disease": _resolve_entity(msg_lower, words, KNOWN_DISEASES, KNOWN_DISEASE_ALIASES, allow_fuzzy=True),
+        "state": _resolve_entity(msg_lower, words, KNOWN_STATES, KNOWN_STATE_ALIASES, allow_fuzzy=True),
+        "virus": _resolve_entity(msg_lower, words, KNOWN_VIRUSES, KNOWN_VIRUS_ALIASES, allow_fuzzy=False),
+        "patient_id": patient_id,
+    }
 
-    # Disease extraction
-    disease = _match_names(KNOWN_DISEASES, msg_lower)
-    if not disease:
-        disease = _match_aliases(KNOWN_DISEASE_ALIASES, msg_lower)
-    if not disease:
-        for word in words:
-            if len(word) < 3:
-                continue
-            matched = _fuzzy_match_word(word, KNOWN_DISEASES, cutoff=0.7)
-            if matched:
-                disease = matched
-                break
 
-    # State extraction
-    state = _match_names(KNOWN_STATES, msg_lower)
-    if not state:
-        state = _match_aliases(KNOWN_STATE_ALIASES, msg_lower)
-    if not state:
-        for word in words:
-            if len(word) < 3:
-                continue
-            matched = _fuzzy_match_word(word, KNOWN_STATES, cutoff=0.7)
-            if matched:
-                state = matched
-                break
+_SHARED_GEMINI: GeminiClient | None = None
 
-    return {"disease": disease, "state": state, "virus": virus, "patient_id": patient_id}
+
+def _get_shared_gemini() -> GeminiClient:
+    global _SHARED_GEMINI
+    if _SHARED_GEMINI is None:
+        _SHARED_GEMINI = GeminiClient()
+    return _SHARED_GEMINI
 
 
 class HospitalAIAssistant:
     def __init__(self, bed_repo, mortality_repo, hospital_repo, db=None, patient_repo=None):
-        self._gemini = GeminiClient()
+        self._gemini = _get_shared_gemini()
         self._builder = PromptBuilder()
         self._db = db
         self._bed_repo = bed_repo

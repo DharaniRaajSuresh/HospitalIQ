@@ -7,6 +7,7 @@ import pytest
 
 os.environ["SKIP_DB_INIT"] = "1"
 os.environ["DATABASE_URL"] = "sqlite:///./test_hospitaliq.db"
+os.environ["GEMINI_API_KEY"] = ""
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine

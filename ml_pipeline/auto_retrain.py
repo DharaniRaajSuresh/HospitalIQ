@@ -26,7 +26,7 @@ RETRAINABLE_MODELS = [
     {
         "name": "bed_model",
         "display": "Bed Forecasting",
-        "script": "ml_pipeline/module1_beds/train_model.py",
+        "script": "ml_pipeline/train_bed_model.py",
         "eval_type": "regression",
         "primary_metric": "r2",
         "higher_is_better": True,
@@ -34,7 +34,7 @@ RETRAINABLE_MODELS = [
     {
         "name": "mortality_xgb_model",
         "display": "Mortality Analysis",
-        "script": "ml_pipeline/module2_mortality/train_model.py",
+        "script": "ml_pipeline/train_mortality_model.py",
         "eval_type": "regression",
         "primary_metric": "r2",
         "higher_is_better": True,
@@ -42,23 +42,23 @@ RETRAINABLE_MODELS = [
     {
         "name": "hospital_rf_model",
         "display": "Hospital Ranking",
-        "script": "ml_pipeline/module3_hospitals/train_model.py",
+        "script": "ml_pipeline/train_hospital_model.py",
         "eval_type": "regression",
         "primary_metric": "r2",
-        "higher_is_better": True,
-    },
-    {
-        "name": "risk_model",
-        "display": "Risk Scoring",
-        "script": "ml_pipeline/train_risk.py",
-        "eval_type": "regression",
-        "primary_metric": "test_r2",
         "higher_is_better": True,
     },
     {
         "name": "forecast_cases_model",
         "display": "Forecast (Cases)",
         "script": "ml_pipeline/train_forecast.py",
+        "eval_type": "forecast",
+        "primary_metric": "test_mape",
+        "higher_is_better": False,
+    },
+    {
+        "name": "scenario_cases_model",
+        "display": "Scenario (Cases)",
+        "script": "ml_pipeline/train_scenario.py",
         "eval_type": "forecast",
         "primary_metric": "test_mape",
         "higher_is_better": False,
@@ -235,20 +235,12 @@ def retrain_model(model_cfg: dict) -> dict:
         result["improvement"] = round(new_primary - old_primary, 6)
 
         if _is_better(model_cfg, new_primary, old_primary):
-            try:
-                from backend.core.model_registry import get_registry
-                registry = get_registry()
-                registry.log_model(name, None, metrics=new_metrics)
-                registry.generate_model_card(name, metrics=new_metrics,
-                                            description=f"Auto-retrained {display}")
-                logger.info(f"Promoted {name} — primary metric improved: {old_primary} -> {new_primary}")
-                result["promoted"] = True
-                os.makedirs(os.path.join(MODEL_DIR, "promoted"), exist_ok=True)
-                marker = os.path.join(MODEL_DIR, "promoted", f"{name}_promoted.txt")
-                with open(marker, "w") as f:
-                    f.write(f"Promoted at {result['timestamp']}\nImprovement: {result['improvement']}")
-            except Exception as e:
-                logger.warning(f"Registry promotion skipped: {e}")
+            logger.info(f"Promoted {name} — primary metric improved: {old_primary} -> {new_primary}")
+            result["promoted"] = True
+            os.makedirs(os.path.join(MODEL_DIR, "promoted"), exist_ok=True)
+            marker = os.path.join(MODEL_DIR, "promoted", f"{name}_promoted.txt")
+            with open(marker, "w") as f:
+                f.write(f"Promoted at {result['timestamp']}\nImprovement: {result['improvement']}")
         else:
             logger.info(f"No significant improvement for {name}: {old_primary} -> {new_primary}")
             if os.path.exists(backup):

@@ -116,7 +116,7 @@ export default function AssistantChatbot() {
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 90000);
-      const data = await chatAI(text, 'copilot-' + Date.now(), controller.signal);
+      const data = await chatAI(text, currentSessionId, controller.signal);
       clearTimeout(timeout);
       setIsTyping(false);
       setSessions(prev => prev.map(s => {

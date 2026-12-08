@@ -2,9 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Activity, Mail, Lock, Eye, EyeOff, LogIn, UserPlus, User } from 'lucide-react';
-import { login, register, setToken } from '../api';
+import { login, register } from '../api';
 
-const GOOGLE_AUTH_URL = 'http://127.0.0.1:8000/api/v1/auth/google/login';
+const GOOGLE_AUTH_URL = import.meta.env.DEV
+  ? 'http://127.0.0.1:8000/api/v1/auth/google/login'
+  : '/api/v1/auth/google/login';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -18,15 +20,10 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const token = searchParams.get('token');
-    if (token) {
-      setToken(token);
-      navigate('/dashboard', { replace: true });
-    }
     if (searchParams.get('error')) {
       setError('Google sign-in failed. Please try again.');
     }
-  }, [searchParams, navigate]);
+  }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

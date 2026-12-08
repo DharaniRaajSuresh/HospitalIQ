@@ -10,7 +10,7 @@ function fmt(v) {
   return isNaN(n) ? v : n.toLocaleString();
 }
 
-const KPICard = ({ label, value, icon: Icon, color = 'cyan', trend = 0, prefix = '', suffix = '' }) => {
+const KPICard = ({ label, value, icon: Icon, color = 'cyan', trend = 0 }: { label: string; value: number | string | null | undefined; icon?: React.ComponentType<{ size?: number }>; color?: string; trend?: number | string }) => {
   const colors = {
     cyan: 'text-cyan-400 bg-cyan-400/10',
     emerald: 'text-emerald-400 bg-emerald-400/10',
@@ -43,7 +43,7 @@ const KPICard = ({ label, value, icon: Icon, color = 'cyan', trend = 0, prefix =
 
       <div className="flex flex-col relative z-10 mt-2 gap-1 w-full overflow-hidden">
         <span className="text-2xl font-bold text-primary tracking-tight whitespace-nowrap">
-          {value === '—' ? value : <AnimatedCounter value={value} />}
+          {value == null || value === '—' ? '—' : <AnimatedCounter value={value} />}
         </span>
 
         <div className="flex items-center justify-start min-h-[1.25rem]">

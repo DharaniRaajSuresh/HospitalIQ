@@ -1,20 +1,12 @@
-import pytest
-
 from backend.services.pandemic_service import (
     compute_risk_score,
-    generate_recommendations,
     evaluate_lockdown_ml,
+    generate_recommendations,
 )
+
 
 class TestPandemicService:
     def test_compute_risk_score_no_ml(self):
-        totals = {
-            "total_confirmed": 10000,
-            "total_deaths": 500,
-            "avg_r0": 2.5,
-            "total_bed_demand": 1500,
-            "total_icu_demand": 200,
-        }
         # Low risk test case
         score, level, ml_used = compute_risk_score(
             totals={"total_deaths": 10}, target_year=2026, projected_cfr=0.5,

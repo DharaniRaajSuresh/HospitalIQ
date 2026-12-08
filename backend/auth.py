@@ -2,14 +2,12 @@
 JWT authentication module for HospitalIQ API.
 Uses bcrypt for password hashing (industry-standard), JWT with HS256.
 Supports httpOnly cookies (primary) + Bearer header fallback for API clients.
-Google OAuth via Authlib for "Sign in with Google".
 """
 import logging
 import os
 from datetime import UTC, datetime, timedelta
 
 import bcrypt
-from authlib.integrations.starlette_client import OAuth
 from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
@@ -25,21 +23,11 @@ SECRET_KEY = settings.secret_key or os.getenv("JWT_SECRET_KEY", "")
 if not SECRET_KEY:
     raise RuntimeError("SECRET_KEY must be set via JWT_SECRET_KEY env var or config secret_key")
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24
+ACCESS_TOKEN_EXPIRE_MINUTES = settings.access_token_expire_minutes or (60 * 24)
 BCRYPT_ROUNDS = 12
 
 security = HTTPBearer(auto_error=False)
 TOKEN_COOKIE_NAME = "hospitaliq_token"
-
-# Authlib OAuth client for Google Sign-In
-oauth = OAuth()
-oauth.register(
-    name="google",
-    client_id=settings.google_client_id,
-    client_secret=settings.google_client_secret,
-    server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
-    client_kwargs={"scope": "openid email profile"},
-)
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:

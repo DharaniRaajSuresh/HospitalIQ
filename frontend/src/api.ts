@@ -85,7 +85,9 @@ export async function authFetch<T = unknown>(path: string, options: AuthFetchOpt
 
   const resolvedBase = baseUrl ?? API_BASE;
 
-  if (options.method === undefined || options.method === 'GET') {
+  const shouldCache = (options.method === undefined || options.method === 'GET') && !path.startsWith('/auth/');
+
+  if (shouldCache) {
     const cacheKey = getCachedKey(`${resolvedBase}${path}`, options);
     const cachedData = getFromCache(cacheKey);
     if (cachedData) return cachedData as T;
@@ -108,7 +110,7 @@ export async function authFetch<T = unknown>(path: string, options: AuthFetchOpt
   }
   const data: T = await res.json();
 
-  if ((options.method === undefined || options.method === 'GET') && res.ok) {
+  if (shouldCache && res.ok) {
     const cacheKey = getCachedKey(`${resolvedBase}${path}`, options);
     setCache(cacheKey, data);
   }
@@ -121,6 +123,7 @@ export async function login(email: string, password: string): Promise<LoginRespo
     body: JSON.stringify({ email, password }),
   });
   if (data.access_token) setToken(data.access_token);
+  cache.clear();
   return data;
 }
 
@@ -130,6 +133,7 @@ export async function register(email: string, password: string, fullName: string
     body: JSON.stringify({ email, password, full_name: fullName }),
   });
   if (data.access_token) setToken(data.access_token);
+  cache.clear();
   return data;
 }
 
@@ -144,6 +148,7 @@ export async function logout(): Promise<void> {
   try {
     await authFetch('/auth/logout', { method: 'POST' });
   } catch { /* ignore */ }
+  cache.clear();
   setToken(null);
   window.dispatchEvent(new CustomEvent('auth:logout'));
 }
@@ -193,11 +198,6 @@ export async function getHospitalRankings<T>(params: Record<string, string> = {}
     return data.results as T;
   }
   return data as T;
-}
-
-export async function getAdmissions<T = unknown>(params: Record<string, string> = {}): Promise<T> {
-  const qs = new URLSearchParams(params).toString();
-  return authFetch<T>(`/admissions?${qs}`);
 }
 
 export async function getLocationStats<T = unknown>(state?: string, district?: string): Promise<T> {

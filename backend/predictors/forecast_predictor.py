@@ -16,11 +16,6 @@ from backend.core.base_predictor import BasePredictor
 
 logger = logging.getLogger("forecast")
 
-MODEL_DIR = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
-    "ml_pipeline", "data", "models",
-)
-
 FEATURE_NAMES = [
     "month_sin", "month_cos", "year_normalized",
     "lag_1_cases", "lag_2_cases", "lag_3_cases",
@@ -33,7 +28,7 @@ FEATURE_NAMES = [
 
 class ForecastPredictor(BasePredictor):
     def __init__(self):
-        super().__init__(model_name="forecast_cases", model_dir=MODEL_DIR)
+        super().__init__(model_name="forecast_cases")
         self._deaths_model = None
         self._metadata = None
 

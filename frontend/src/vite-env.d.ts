@@ -12,3 +12,9 @@ interface ImportMeta {
 interface Window {
   __auth_token?: string;
 }
+
+declare module 'jspdf/dist/jspdf.es.js' {
+  const JsPDF: any;
+  export default JsPDF;
+  export { JsPDF as jsPDF };
+}

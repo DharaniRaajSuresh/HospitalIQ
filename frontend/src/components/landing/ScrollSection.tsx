@@ -1,7 +1,13 @@
 import React, { useRef } from 'react';
 import { motion, useInView } from 'framer-motion';
 
-const ScrollSection = ({ children, className = '', id }) => {
+interface ScrollSectionProps {
+  children: React.ReactNode;
+  className?: string;
+  id?: string;
+}
+
+const ScrollSection = ({ children, className = '', id }: ScrollSectionProps) => {
   const ref = useRef(null);
   const isInView = useInView(ref, { once: false, margin: "-10% 0px" });
 

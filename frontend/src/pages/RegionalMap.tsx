@@ -45,14 +45,14 @@ export default function RegionalMap() {
   const [stats, setStats] = useState<LocationStatsResponse | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const handleInput = useCallback((val) => {
+  const handleInput = useCallback((val: string) => {
     setQuery(val);
     const q = val.toLowerCase();
     const matches = q ? ALL_LOCATIONS.filter((s) => s.toLowerCase().includes(q)) : ALL_LOCATIONS;
     setSuggestions(matches);
   }, []);
 
-  const handleSelect = useCallback(async (location) => {
+  const handleSelect = useCallback(async (location: string) => {
     setSelectedLocation(location);
     setQuery(location);
     setSuggestions([]);
@@ -177,7 +177,7 @@ export default function RegionalMap() {
   );
 }
 
-function MetricCard({ label, value }) {
+function MetricCard({ label, value }: { label: string; value?: string | number | null }) {
   return (
     <div className="bg-[#1e293b] rounded-lg p-3">
       <p className="text-xs text-gray-400 mb-1">{label}</p>
@@ -186,7 +186,7 @@ function MetricCard({ label, value }) {
   );
 }
 
-function Section({ title, children }) {
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="bg-[#1e293b] rounded-lg p-3">
       <h3 className="text-sm font-semibold text-gray-200 mb-2">{title}</h3>
@@ -195,7 +195,7 @@ function Section({ title, children }) {
   );
 }
 
-function StatRow({ label, value }) {
+function StatRow({ label, value }: { label: string; value?: string | number | null }) {
   return (
     <div className="flex justify-between">
       <span className="text-gray-400">{label}</span>

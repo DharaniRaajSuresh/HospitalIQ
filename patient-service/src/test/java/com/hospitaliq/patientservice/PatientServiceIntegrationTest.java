@@ -3,16 +3,24 @@ package com.hospitaliq.patientservice;
 import com.hospitaliq.patientservice.entity.PatientEntity;
 import com.hospitaliq.patientservice.repository.PatientRepository;
 import com.hospitaliq.patientservice.service.HealthStatsService;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
 
 import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -58,6 +66,19 @@ class PatientServiceIntegrationTest {
 
     @Autowired
     private HealthStatsService healthStatsService;
+
+    @Value("${jwt.secret}")
+    private String jwtSecret;
+
+    private String generateValidJwt(String subjectEmail) {
+        SecretKey key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
+        return Jwts.builder()
+                .subject(subjectEmail)
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 3600_000L))
+                .signWith(key)
+                .compact();
+    }
 
     // ------------------------------------------------------------------
     // Test data setup — runs within the same @Transactional as each test
@@ -108,6 +129,38 @@ class PatientServiceIntegrationTest {
     @DisplayName("GET /api/v1/patients/{id} — returns 401 Unauthorized without JWT token")
     void getPatient_withoutToken_returns401() throws Exception {
         mockMvc.perform(get("/api/v1/patients/1"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/patients — returns 200 OK with valid Bearer HS256 JWT")
+    void listPatients_withBearerToken_returns200() throws Exception {
+        String token = generateValidJwt("doctor@hospitaliq.in");
+        mockMvc.perform(get("/api/v1/patients")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.patients", hasSize(2)));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/patients/{id} — returns 200 OK with valid httpOnly hospitaliq_token cookie")
+    void getPatient_withCookieToken_returns200() throws Exception {
+        Integer firstId = patientRepository.findAll().get(0).getId();
+        String token = generateValidJwt("doctor@hospitaliq.in");
+        mockMvc.perform(get("/api/v1/patients/" + firstId)
+                        .cookie(new Cookie("hospitaliq_token", token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.patient.id").value(firstId))
+                .andExpect(jsonPath("$.patient.patient_name").value("Arjun Mehta"));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/patients — returns 401 Unauthorized with tampered JWT")
+    void listPatients_withInvalidToken_returns401() throws Exception {
+        mockMvc.perform(get("/api/v1/patients")
+                        .header("Authorization", "Bearer invalid.jwt.token"))
                 .andExpect(status().isUnauthorized());
     }
 

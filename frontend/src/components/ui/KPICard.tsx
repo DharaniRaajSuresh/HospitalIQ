@@ -3,7 +3,7 @@ import GlassCard from './GlassCard';
 import AnimatedCounter from './AnimatedCounter';
 import { cn } from '../../lib/utils';
 
-function fmt(v) {
+function fmt(v: number | string | null | undefined) {
   if (v == null || v === '—') return '—';
   if (typeof v === 'number') return v.toLocaleString();
   const n = Number(v);
@@ -11,7 +11,7 @@ function fmt(v) {
 }
 
 const KPICard = ({ label, value, icon: Icon, color = 'cyan', trend = 0 }: { label: string; value: number | string | null | undefined; icon?: React.ComponentType<{ size?: number }>; color?: string; trend?: number | string }) => {
-  const colors = {
+  const colors: Record<string, string> = {
     cyan: 'text-cyan-400 bg-cyan-400/10',
     emerald: 'text-emerald-400 bg-emerald-400/10',
     violet: 'text-violet-400 bg-violet-400/10',

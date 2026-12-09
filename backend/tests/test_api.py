@@ -151,3 +151,19 @@ class TestAudit:
         assert "data_provenance" in data
         assert "deployment_readiness" in data
         assert "models_detail" in data
+
+
+class TestRateLimiting:
+    def test_slowapi_middleware_registered_and_tracks_requests(self, client):
+        from slowapi.middleware import SlowAPIMiddleware
+
+        from backend.main import app
+
+        middleware_classes = [m.cls for m in app.user_middleware]
+        assert SlowAPIMiddleware in middleware_classes
+
+        limiter = app.state.limiter
+        limiter.reset()
+        resp = client.get("/")
+        assert resp.status_code == 200
+        assert len(limiter._storage.storage) > 0

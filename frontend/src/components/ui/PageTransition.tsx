@@ -1,7 +1,12 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-const PageTransition = ({ children, locationKey = 'page' }) => {
+interface PageTransitionProps {
+  children: React.ReactNode;
+  locationKey?: string;
+}
+
+const PageTransition = ({ children, locationKey = 'page' }: PageTransitionProps) => {
   return (
     <AnimatePresence mode="wait">
       <motion.div

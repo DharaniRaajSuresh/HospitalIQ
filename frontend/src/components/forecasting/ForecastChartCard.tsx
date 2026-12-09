@@ -11,7 +11,7 @@ interface TooltipPayloadItem {
   dataKey: string;
   color?: string;
   name?: string;
-  value?: number;
+  value?: number | [number, number];
 }
 
 interface CustomTooltipProps {
@@ -31,10 +31,10 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
       {lines.map((p, i: number) => (
         <div key={i} className="flex items-center justify-between gap-4">
           <span style={{ color: p.color }} className="font-medium">{p.name}</span>
-          <span className="font-mono text-[var(--color-text-primary)]">{Math.round(p.value || 0).toLocaleString()}</span>
+          <span className="font-mono text-[var(--color-text-primary)]">{Math.round(Number(p.value) || 0).toLocaleString()}</span>
         </div>
       ))}
-      {range && range.value && (
+      {range && Array.isArray(range.value) && (
         <div className="flex items-center justify-between gap-4 pt-1 mt-1 border-t border-[var(--color-border-subtle)]">
           <span className="text-[var(--color-text-muted)] text-[10px]">95% CI bounds</span>
           <span className="font-mono text-[var(--color-text-muted)]">

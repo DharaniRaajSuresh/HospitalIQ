@@ -40,7 +40,7 @@ export default function IntelligenceMap() {
     })();
   }, []);
 
-  const handleSort = (field) => {
+  const handleSort = (field: string) => {
     setSortDir(prev => sortField === field ? (prev === 'asc' ? 'desc' : 'asc') : 'desc');
     setSortField(field);
   };
@@ -69,7 +69,7 @@ export default function IntelligenceMap() {
     };
   }, [districts]);
 
-  const SortHeader = ({ field, children }) => (
+  const SortHeader = ({ field, children }: { field: string; children: React.ReactNode }) => (
     <button onClick={() => handleSort(field)}
       className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-gray-400 hover:text-gray-600 font-semibold transition-colors whitespace-nowrap">
       {children}

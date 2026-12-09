@@ -61,7 +61,7 @@ export default function AnalyticsDashboard() {
     getStats<StatsResponse>().then(d => setStats(d)).catch(e => setError(e.message));
     getLocationStats<LocationStatsResponse>('', '').then(d => setAllLoc(d)).catch(e => setError(e.message));
     
-    getHospitalDistribution().then(dist => {
+    getHospitalDistribution<Record<string, number>>().then(dist => {
       const g = dist?.["Government"] || 0;
       const p = dist?.["Private"] || 0;
       const o = dist?.["Trust/Other"] || 0;

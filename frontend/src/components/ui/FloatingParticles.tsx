@@ -86,7 +86,7 @@ const FloatingParticles = ({ count = 30, color = 'rgba(6, 182, 212, 0.3)' }: { c
       }
     };
 
-    const animate = (timestamp) => {
+    const animate = (timestamp: number) => {
       if (timestamp - lastTime < interval) {
         animationFrameId = requestAnimationFrame(animate);
         return;
